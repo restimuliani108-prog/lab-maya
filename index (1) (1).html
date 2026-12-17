@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lab Maya: Regulasi Emosi</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#0b1d26}
+body{font-family:"Segoe UI",Verdana,sans-serif;color:#0d2530;user-select:none;-webkit-user-select:none}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;background:#e6f1f2;overflow:hidden}
+header{height:84px;background:#064b5c;color:#fff;padding:8px 20px;display:flex;align-items:center;gap:18px}
+h1{font-size:28px;width:300px}
+#steps{display:flex;gap:6px;flex:1}
+#steps span{flex:1;text-align:center;font-size:17px;padding:8px 2px;border-bottom:8px solid #ffffff40}
+#steps .done{border-color:#7ee39a}#steps .now{border-color:#ffd23f;font-weight:bold}
+main{display:grid;grid-template-columns:330px 1fr 340px;gap:12px;padding:12px;height:636px}
+section{background:#fff;border:3px solid #064b5c;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:0}
+h2{font-size:21px}
+button{font:bold 18px "Segoe UI",Verdana,sans-serif;min-height:50px;border:3px solid #064b5c;border-radius:12px;background:#fff;color:#0d2530;cursor:pointer;touch-action:manipulation;padding:4px 10px}
+button.on{background:#ffd23f}
+button.main{background:#064b5c;color:#fff;font-size:21px}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:4px solid #e8590c}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.two button{font-size:17px}
+#tools button{height:76px;touch-action:none}
+label{font-size:18px;font-weight:bold;display:block}
+input[type=range]{width:100%;height:40px;accent-color:#064b5c}
+input[type=checkbox]{width:28px;height:28px;vertical-align:middle;accent-color:#064b5c}
+#chamber{height:164px;border:4px dashed #064b5c;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:28px;background:#f3fbfc}
+#face{font-size:88px;line-height:1}
+#thermo{width:38px;height:136px;border:3px solid #064b5c;border-radius:20px;overflow:hidden;display:flex;align-items:flex-end}
+#fill{width:100%}
+#info{font-size:20px;text-align:center;width:250px;line-height:1.35}
+svg{width:100%;height:220px;display:block}
+#msg{font-size:18px;line-height:1.35;background:#fff4c2;border-radius:10px;padding:8px 12px;min-height:66px}
+#over{position:absolute;inset:84px 0 0;background:#e6f1f2;padding:14px 30px;display:none;flex-direction:column;gap:10px;z-index:10;overflow:auto}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:18px}
+td,th{border:2px solid #064b5c;padding:4px 10px;text-align:left}
+.bar{display:inline-block;height:14px;background:#064b5c;vertical-align:middle;margin-right:8px}
+.opt{font-size:18px;text-align:left}
+textarea{font:18px "Segoe UI",sans-serif;border:3px solid #064b5c;border-radius:10px;padding:8px;height:64px;resize:none;user-select:text;-webkit-user-select:text}
+#ghost{position:absolute;display:none;font-size:56px;pointer-events:none;z-index:20}
+</style>
+</head>
+<body>
+<div id="stage">
+<header><h1>🧪 Lab Maya Emosi</h1><div id="steps"></div></header>
+<main>
+  <section>
+    <h2>1. Pilih bahan: pemicu</h2><div id="triggers" style="display:grid;gap:8px"></div>
+    <h2>2. Apa perasaanmu?</h2><div id="feels" class="two"></div>
+    <label>Intensitas awal: <b id="iv">7</b>/10<input type="range" id="intensity" min="1" max="10" value="7"></label>
+  </section>
+  <section>
+    <div id="chamber"><div id="face">🙂</div><div id="thermo"><div id="fill"></div></div><div id="info"></div></div>
+    <svg viewBox="0 0 560 220" role="img" aria-label="Grafik intensitas emosi"></svg>
+    <div id="msg" aria-live="polite"></div>
+    <div class="two"><button class="main" id="run">▶ Jalankan simulasi</button><button id="compare">📊 Bandingkan (0)</button></div>
+  </section>
+  <section>
+    <h2>3. Pilih alat: strategi</h2><div id="tools" class="two"></div>
+    <label>Durasi: <b id="dv">5</b> menit<input type="range" id="dur" min="1" max="10" value="5"></label>
+    <label><input type="checkbox" id="practice"> Sudah sering berlatih</label>
+    <button id="reset">↺ Ulang dari awal</button>
+  </section>
+</main>
+<div id="over"></div>
+<div id="ghost"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const stage=$('stage');let scale=1;
+function fit(){scale=Math.min(innerWidth/1280,innerHeight/720);stage.style.transform=`translate(-50%,-50%) scale(${scale})`}
+addEventListener('resize',fit);fit();
+
+const triggers=[['📝 Ujian mendadak','Cemas'],['💬 Diejek di grup kelas','Marah'],['💔 Gagal lolos lomba','Kecewa']];
+const feels=['Cemas','Marah','Kecewa','Senang'];
+/* [ikon, nama, penurunan maksimum, catatan] */
+const tools=[
+ ['🌬️','Napas perlahan',4.5,'Napas pelan membantu tubuh mereda.'],
+ ['⏸️','Ambil jeda',3.5,'Jeda memberi waktu sebelum bereaksi.'],
+ ['📓','Tulis jurnal',3.5,'Menulis membantu mengenali isi perasaan.'],
+ ['🤝','Cerita ke teman',4,'Dukungan orang tepercaya meringankan beban.'],
+ ['📱','Scroll medsos',0,'Perhatian teralih sebentar, lalu emosi kembali.'],
+ ['💥','Luapkan kasar',-2,'Meluapkan secara agresif cenderung memperkuat emosi dan bisa melukai.']
+];
+let s,trials=[];
+
+const names=['Pemicu','Perasaan','Alat','Jalankan','Bandingkan','Simpulkan'];
+function steps(){
+  const done=[s.trigger!==null,s.feel!==null,s.tool!==null,trials.length>0,s.compared,s.concluded];
+  const now=done.indexOf(false);
+  $('steps').innerHTML=names.map((n,i)=>`<span class="${done[i]?'done':i===now?'now':''}">${done[i]?'✓':i+1} ${n}</span>`).join('');
+}
+function say(t){$('msg').textContent=t}
+function meter(v){
+  $('face').textContent=v>=8?'😫':v>=6?'😟':v>=4?'😐':'😌';
+  $('fill').style.height=v*10+'%';
+  $('fill').style.background=v>=8?'#c92a2a':v>=5?'#e8890c':'#2b8a3e';
+  $('info').innerHTML=`Intensitas emosi<br><b style="font-size:40px">${v.toFixed(1)}</b>/10<br>${s.tool===null?'Tarik alat ke sini':tools[s.tool][0]+' '+tools[s.tool][1]}`;
+}
+function value(t,c){ /* model ilustratif, t = menit */
+  let v;
+  const boost=c.practice?1.2:1;
+  if(c.tool===4)v=c.start-2*Math.sin(Math.PI*t/c.dur);
+  else if(c.tool===5)v=c.start+2*(1-Math.exp(-t/2));
+  else v=c.start-tools[c.tool][2]*boost*(1-Math.exp(-t/3));
+  return Math.max(1,Math.min(10,v));
+}
+function graph(c,upto){
+  const x=t=>40+t*51,y=v=>190-v*17;
+  let h='';
+  for(const v of [0,5,10])h+=`<line x1="40" x2="550" y1="${y(v)}" y2="${y(v)}" stroke="#bbd3d8"/><text x="8" y="${y(v)+6}" font-size="16">${v}</text>`;
+  h+='<text x="295" y="216" font-size="15" text-anchor="middle">Waktu 0–10 menit (model ilustratif, bukan data penelitian)</text>';
+  if(c){
+    const p=[];for(let k=0;k<=40;k++){const t=c.dur*upto*k/40;p.push(x(t)+','+y(value(t,c)))}
+    h+=`<polyline points="${p.join(' ')}" fill="none" stroke="#064b5c" stroke-width="6" stroke-linecap="round"/>`;
+  }
+  document.querySelector('svg').innerHTML=h;
+}
+function render(){
+  [['triggers','trigger'],['feels','feel'],['tools','tool']].forEach(([id,k])=>[...$(id).children].forEach((b,i)=>{b.classList.toggle('on',s[k]===i);b.disabled=s.busy}));
+  ['intensity','dur','practice','reset'].forEach(id=>$(id).disabled=s.busy);
+  $('iv').textContent=$('intensity').value;$('dv').textContent=$('dur').value;
+  $('run').disabled=s.busy||s.trigger===null||s.feel===null||s.tool===null;
+  $('compare').disabled=s.busy||trials.length<2;
+  $('compare').textContent=`📊 Bandingkan (${trials.length})`;
+  steps();
+}
+function change(){meter(+$('intensity').value);graph();render()}
+
+triggers.forEach((t,i)=>add('triggers',t[0],()=>{s.trigger=i;s.feel=null;say('Bayangkan kejadian itu. Kenali perasaanmu dan atur intensitasnya.');change()}));
+feels.forEach((f,i)=>add('feels',f,()=>{
+  if(s.trigger===null)return say('Pilih pemicu lebih dulu.');
+  s.feel=i;
+  const usual=triggers[s.trigger][1];
+  say(f===usual?`Kamu menamai perasaanmu: ${f}. Sekarang pilih alat.`:`Perasaan tiap orang bisa berbeda. Banyak orang merasa ${usual.toLowerCase()} pada situasi ini. Jika ${f.toLowerCase()} yang kamu rasakan, lanjutkan.`);
+  change();
+}));
+function pick(i){if(s.busy)return;s.tool=i;say(`${tools[i][1]} masuk ke area eksperimen. Atur durasi, lalu jalankan.`);change()}
+function add(id,text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;$(id).appendChild(b);return b}
+
+tools.forEach((t,i)=>{
+  const b=add('tools',t[0]+' '+t[1],e=>{if(e.detail===0)pick(i)});
+  let start=null;const g=$('ghost');
+  b.onpointerdown=e=>{if(s.busy)return;start=[e.clientX,e.clientY];b.setPointerCapture(e.pointerId)};
+  b.onpointermove=e=>{
+    if(!start)return;
+    const r=stage.getBoundingClientRect();
+    g.textContent=t[0];g.style.display='block';
+    g.style.left=(e.clientX-r.left)/scale-30+'px';g.style.top=(e.clientY-r.top)/scale-40+'px';
+  };
+  b.onpointerup=e=>{
+    if(!start)return;
+    const moved=Math.hypot(e.clientX-start[0],e.clientY-start[1])>12,r=$('chamber').getBoundingClientRect();
+    start=null;g.style.display='none';
+    if(!moved||(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom))pick(i);
+    else say('Lepaskan alat di dalam kotak bergaris putus-putus.');
+  };
+  b.onpointercancel=()=>{start=null;g.style.display='none'};
+});
+['intensity','dur','practice'].forEach(id=>$(id).oninput=change);
+
+$('run').onclick=()=>{
+  const c={trigger:s.trigger,feel:s.feel,tool:s.tool,start:+$('intensity').value,dur:+$('dur').value,practice:$('practice').checked};
+  s.busy=true;render();say('Simulasi berjalan. Amati wajah, termometer, dan grafik.');
+  let t0=null;
+  function frame(now){
+    t0=t0||now;const p=Math.min(1,(now-t0)/2500);
+    meter(value(c.dur*p,c));graph(c,p);
+    if(p<1)return requestAnimationFrame(frame);
+    c.end=value(c.dur,c);
+    trials.push(c);if(trials.length>4)trials.shift();
+    s.busy=false;s.compared=false;s.concluded=false;
+    const d=c.end-c.start;
+    say(`Hasil: ${c.start} → ${c.end.toFixed(1)}. ${tools[c.tool][3]} ${trials.length<2?'Coba satu skenario lagi dengan mengubah SATU variabel.':'Kamu bisa membandingkan hasilnya.'}${c.end>=8?' Jika emosi terasa sangat berat, hubungi guru BK.':d>=0&&c.tool!==5?' Intensitas akhirnya belum turun.':''}`);
+    render();
+  }
+  requestAnimationFrame(frame);
+};
+
+$('compare').onclick=()=>{
+  s.compared=true;steps();
+  const [a,b]=trials.slice(-2);
+  const diff=['trigger','feel','tool','start','dur','practice'].filter(k=>a[k]!==b[k]).length;
+  const o=$('over');o.style.display='flex';
+  o.innerHTML=`<h2>Hasil pengamatan</h2><table><tr><th>No</th><th>Pemicu dan perasaan</th><th>Strategi</th><th>Variabel</th><th>Awal → akhir</th></tr>${trials.map((c,i)=>`<tr><td>${i+1}</td><td>${triggers[c.trigger][0]}, ${feels[c.feel]}</td><td>${tools[c.tool][0]} ${tools[c.tool][1]}</td><td>${c.dur} menit, ${c.practice?'terlatih':'belum terlatih'}</td><td>${c.start} → ${c.end.toFixed(1)}<br><span class="bar" style="width:${c.end*14}px"></span></td></tr>`).join('')}</table>
+  <div>${diff===1?'✅ Dua percobaan terakhir berbeda satu variabel, jadi perbandingannya adil.':'💡 Agar adil, ubah hanya satu variabel di antara dua percobaan.'}</div>
+  <h2>Kesimpulan: pernyataan mana yang didukung simulasi ini?</h2>
+  <button class="opt">A. Semua cara menurunkan emosi sama baiknya.</button>
+  <button class="opt">B. Strategi yang menenangkan membantu menurunkan intensitas, sedangkan meluapkan secara kasar memperkuatnya.</button>
+  <button class="opt">C. Emosi negatif tidak boleh dirasakan.</button>
+  <div id="fb" style="font-size:19px;font-weight:bold"></div>
+  <textarea id="note" maxlength="200" placeholder="Saat merasa ..., saya akan mencoba ... karena ..."></textarea>
+  <div class="two"><button id="back">← Coba skenario lain</button><button class="main" id="done" disabled>Selesaikan eksperimen</button></div>`;
+  let right=false;
+  const check=()=>$('done').disabled=!(right&&$('note').value.trim().length>=10);
+  o.querySelectorAll('.opt').forEach((x,i)=>x.onclick=()=>{
+    o.querySelectorAll('.opt').forEach(y=>y.classList.remove('on'));x.classList.add('on');
+    right=i===1;
+    $('fb').textContent=right?'✅ Tepat. Sekarang tulis rencanamu (minimal 10 huruf).':'❌ Belum tepat. Lihat lagi perbedaan hasil tiap strategi.';check();
+  });
+  $('note').oninput=check;
+  $('back').onclick=()=>{o.style.display='none';change()};
+  $('done').onclick=()=>{
+    s.concluded=true;steps();
+    const note=$('note').value;
+    o.innerHTML=`<h2>🎓 Eksperimen selesai</h2><p style="font-size:22px">Jumlah skenario yang diamati: <b>${trials.length}</b></p><p style="font-size:22px">Kesimpulan: kenali dan beri nama perasaan, pilih strategi yang menenangkan, lalu bertindak. Semua emosi boleh dirasakan.</p><p style="font-size:22px"><b>Rencanaku:</b> <span id="plan"></span></p><p style="font-size:19px">Hasil simulasi hanya gambaran. Pengalaman tiap orang bisa berbeda.</p><button class="main" id="again">Mulai eksperimen baru</button>`;
+    $('plan').textContent=note;
+    $('again').onclick=reset;
+  };
+};
+
+function reset(){
+  s={trigger:null,feel:null,tool:null,busy:false,compared:false,concluded:false};trials=[];
+  $('intensity').value=7;$('dur').value=5;$('practice').checked=false;$('over').style.display='none';
+  say('Mulai dari langkah 1: pilih satu pemicu di kiri.');change();
+}
+$('reset').onclick=reset;
+reset();
+</script>
+</body>
+</html>
